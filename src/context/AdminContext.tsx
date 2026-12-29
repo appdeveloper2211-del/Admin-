@@ -1,30 +1,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import {
-  INITIAL_ADMINS,
-  INITIAL_AGENCIES,
-  INITIAL_APP_SETTINGS,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_COIN_PACKAGES,
-  INITIAL_CONTENT_ITEMS,
-  INITIAL_CP_ACCOUNTS,
-  INITIAL_DEVICES,
-  INITIAL_GIFTS,
-  INITIAL_GUESTS,
-  INITIAL_INTEGRATIONS,
-  INITIAL_LIVE_STREAMS,
-  INITIAL_MODERATORS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_PARTY_ROOMS,
-  INITIAL_PK_BATTLES,
-  INITIAL_PK_SETTINGS,
-  INITIAL_STORE_ITEMS,
-  INITIAL_TICKETS,
-  INITIAL_TRANSACTIONS,
-  INITIAL_USER_LEVELS,
-  INITIAL_USERS,
-  INITIAL_VIP_LEVELS,
-} from '../data/demoData';
+import { EMPTY_APP_SETTINGS, EMPTY_PK_SETTINGS } from '../data/defaults';
 import { BUILT_IN_THEMES } from '../data/themes';
+import { useAuth } from './AuthContext';
+import { sunopartyApi } from '../services/sunopartyApi';
+import {
+  adaptAuditLogs,
+  adaptCpAccounts,
+  adaptGencAgencies,
+  adaptGifts,
+  adaptNotifications,
+  adaptReports,
+  adaptRooms,
+  adaptSettingsPatch,
+  adaptStoreItems,
+  adaptTransactions,
+  adaptUsers,
+} from '../services/liveAdapters';
 import type {
   AdminAccountRecord,
   AgencyRecord,
@@ -36,7 +27,6 @@ import type {
   DeviceSessionRecord,
   GiftRecord,
   GuestRecord,
-  IntegrationCardRecord,
   LiveStreamRecord,
   ModeratorRecord,
   ModuleId,
@@ -55,7 +45,6 @@ import type {
 } from '../types/admin';
 
 const THEME_STORAGE_KEY = 'sunoparty_admin_themes_v1';
-const SETTINGS_STORAGE_KEY = 'sunoparty_admin_settings_v1';
 
 function applyThemeToRoot(theme: ThemeConfig) {
   const root = document.documentElement;
@@ -162,7 +151,12 @@ interface AdminContextValue {
   auditLogs: AuditLogRecord[];
   logAudit: (module: string, action: string, target: string, severity?: AuditLogRecord['severity']) => void;
 
-  integrations: IntegrationCardRecord[];
+  liveSyncing: boolean;
+  liveErrors: Record<string, string>;
+  liveSyncedAt: string | null;
+  liveDashboard: Record<string, unknown> | null;
+  liveSettings: Record<string, unknown> | null;
+  syncAllLiveData: () => Promise<void>;
 }
 
 const AdminContext = createContext<AdminContextValue | null>(null);
@@ -173,30 +167,32 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const [users, setUsers] = useState<UserRecord[]>(INITIAL_USERS);
-  const [liveStreams, setLiveStreams] = useState<LiveStreamRecord[]>(INITIAL_LIVE_STREAMS);
-  const [partyRooms, setPartyRooms] = useState<PartyRoomRecord[]>(INITIAL_PARTY_ROOMS);
-  const [pkBattles, setPkBattles] = useState<PkBattleRecord[]>(INITIAL_PK_BATTLES);
-  const [pkSettings, setPkSettings] = useState<PkSettings>(INITIAL_PK_SETTINGS);
-  const [guests, setGuests] = useState<GuestRecord[]>(INITIAL_GUESTS);
-  const [maxGuestCapacity, setMaxGuestCapacity] = useState(8);
-  const [gifts, setGifts] = useState<GiftRecord[]>(INITIAL_GIFTS);
-  const [coinPackages, setCoinPackages] = useState<CoinPackage[]>(INITIAL_COIN_PACKAGES);
-  const [transactions, setTransactions] = useState<TransactionRecord[]>(INITIAL_TRANSACTIONS);
-  const [vipLevels, setVipLevels] = useState<VipLevelConfig[]>(INITIAL_VIP_LEVELS);
-  const [userLevels, setUserLevels] = useState<UserLevelConfig[]>(INITIAL_USER_LEVELS);
-  const [agencies, setAgencies] = useState<AgencyRecord[]>(INITIAL_AGENCIES);
-  const [cpAccounts, setCpAccounts] = useState<CpAccountRecord[]>(INITIAL_CP_ACCOUNTS);
-  const [storeItems, setStoreItems] = useState<StoreItemRecord[]>(INITIAL_STORE_ITEMS);
-  const [contentItems, setContentItems] = useState<ContentItemRecord[]>(INITIAL_CONTENT_ITEMS);
-  const [moderators, setModerators] = useState<ModeratorRecord[]>(INITIAL_MODERATORS);
-  const [tickets, setTickets] = useState<SupportTicketRecord[]>(INITIAL_TICKETS);
-  const [notifications, setNotifications] = useState<NotificationRecord[]>(INITIAL_NOTIFICATIONS);
-  const [devices, setDevices] = useState<DeviceSessionRecord[]>(INITIAL_DEVICES);
-  const [admins, setAdmins] = useState<AdminAccountRecord[]>(INITIAL_ADMINS);
-  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(INITIAL_AUDIT_LOGS);
-  const [integrations] = useState<IntegrationCardRecord[]>(INITIAL_INTEGRATIONS);
+  // Strict production state — zero demo or mock records.
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [liveStreams, setLiveStreams] = useState<LiveStreamRecord[]>([]);
+  const [partyRooms, setPartyRooms] = useState<PartyRoomRecord[]>([]);
+  const [pkBattles, setPkBattles] = useState<PkBattleRecord[]>([]);
+  const [pkSettings, setPkSettings] = useState<PkSettings>(EMPTY_PK_SETTINGS);
+  const [guests, setGuests] = useState<GuestRecord[]>([]);
+  const [maxGuestCapacity, setMaxGuestCapacity] = useState(0);
+  const [gifts, setGifts] = useState<GiftRecord[]>([]);
+  const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  const [vipLevels, setVipLevels] = useState<VipLevelConfig[]>([]);
+  const [userLevels, setUserLevels] = useState<UserLevelConfig[]>([]);
+  const [agencies, setAgencies] = useState<AgencyRecord[]>([]);
+  const [cpAccounts, setCpAccounts] = useState<CpAccountRecord[]>([]);
+  const [storeItems, setStoreItems] = useState<StoreItemRecord[]>([]);
+  const [contentItems, setContentItems] = useState<ContentItemRecord[]>([]);
+  const [moderators, setModerators] = useState<ModeratorRecord[]>([]);
+  const [tickets, setTickets] = useState<SupportTicketRecord[]>([]);
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
+  const [devices, setDevices] = useState<DeviceSessionRecord[]>([]);
+  const [admins, setAdmins] = useState<AdminAccountRecord[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [appSettings, setAppSettings] = useState<AppSettingsState>(EMPTY_APP_SETTINGS);
 
+  // Preserve the 12 built-in visual themes for the admin UI appearance.
   const [themes, setThemes] = useState<ThemeConfig[]>(() => {
     try {
       const raw = localStorage.getItem(THEME_STORAGE_KEY);
@@ -210,15 +206,12 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return BUILT_IN_THEMES;
   });
 
-  const [appSettings, setAppSettings] = useState<AppSettingsState>(() => {
-    try {
-      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (raw) return { ...INITIAL_APP_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettingsState>) };
-    } catch {
-      // Fallback
-    }
-    return INITIAL_APP_SETTINGS;
-  });
+  const { authStatus, idToken, refreshToken, adminMe, firebaseUser } = useAuth();
+  const [liveSyncing, setLiveSyncing] = useState(false);
+  const [liveErrors, setLiveErrors] = useState<Record<string, string>>({});
+  const [liveSyncedAt, setLiveSyncedAt] = useState<string | null>(null);
+  const [liveDashboard, setLiveDashboard] = useState<Record<string, unknown> | null>(null);
+  const [liveSettings, setLiveSettings] = useState<Record<string, unknown> | null>(null);
 
   const activeTheme = themes.find((t) => t.isActive) ?? themes[0];
 
@@ -238,27 +231,249 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const pushToast = useCallback(
-    (toast: Omit<ToastMessage, 'id'>) => {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3600);
+  const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4000);
+  }, []);
+
+  const blockUnverifiedWrite = useCallback(
+    (label: string): boolean => {
+      pushToast({
+        title: 'Write action disabled',
+        detail: `${label}: exact Railway write endpoint and payload schema are pending verification. No production data was modified.`,
+        tone: 'warning',
+      });
+      return true;
     },
-    []
+    [pushToast]
   );
+
+  const clearLiveState = useCallback(() => {
+    setUsers([]);
+    setLiveStreams([]);
+    setPartyRooms([]);
+    setPkBattles([]);
+    setPkSettings(EMPTY_PK_SETTINGS);
+    setGuests([]);
+    setMaxGuestCapacity(0);
+    setGifts([]);
+    setCoinPackages([]);
+    setTransactions([]);
+    setVipLevels([]);
+    setUserLevels([]);
+    setAgencies([]);
+    setCpAccounts([]);
+    setStoreItems([]);
+    setContentItems([]);
+    setModerators([]);
+    setTickets([]);
+    setNotifications([]);
+    setDevices([]);
+    setAdmins([]);
+    setAuditLogs([]);
+    setAppSettings(EMPTY_APP_SETTINGS);
+    setLiveDashboard(null);
+    setLiveSettings(null);
+    setLiveErrors({});
+    setLiveSyncedAt(null);
+  }, []);
+
+  const syncAllLiveData = useCallback(async () => {
+    if (authStatus !== 'authorized') return;
+    const token = (await refreshToken(false)) ?? idToken;
+    if (!token) return;
+
+    setLiveSyncing(true);
+    const errors: Record<string, string> = {};
+
+    const [
+      dashRes,
+      usersRes,
+      giftsRes,
+      roomsRes,
+      storeRes,
+      txRes,
+      gencRes,
+      cpRes,
+      notifRes,
+      reportsRes,
+      settingsRes,
+      auditRes,
+    ] = await Promise.all([
+      sunopartyApi.getDashboard(token),
+      sunopartyApi.getUsers(token),
+      sunopartyApi.getGifts(token),
+      sunopartyApi.getRooms(token),
+      sunopartyApi.getStore(token),
+      sunopartyApi.getWalletTransactions(token),
+      sunopartyApi.getGencApplications(token),
+      sunopartyApi.getCpApplications(token),
+      sunopartyApi.getNotifications(token),
+      sunopartyApi.getReports(token),
+      sunopartyApi.getSettings(token),
+      sunopartyApi.getAuditLogs(token),
+    ]);
+
+    if (dashRes.ok && dashRes.data) setLiveDashboard(dashRes.data);
+    else {
+      setLiveDashboard(null);
+      errors.dashboard = dashRes.error ?? 'Failed GET /api/admin/dashboard';
+    }
+
+    if (usersRes.ok && usersRes.data) setUsers(adaptUsers(usersRes.data));
+    else {
+      setUsers([]);
+      errors.users = usersRes.error ?? 'Failed GET /api/admin/users';
+    }
+
+    if (giftsRes.ok && giftsRes.data) setGifts(adaptGifts(giftsRes.data));
+    else {
+      setGifts([]);
+      errors.gifts = giftsRes.error ?? 'Failed GET /api/admin/gifts';
+    }
+
+    if (roomsRes.ok && roomsRes.data) setPartyRooms(adaptRooms(roomsRes.data));
+    else {
+      setPartyRooms([]);
+      errors['party-rooms'] = roomsRes.error ?? 'Failed GET /api/admin/rooms';
+    }
+
+    if (storeRes.ok && storeRes.data) setStoreItems(adaptStoreItems(storeRes.data));
+    else {
+      setStoreItems([]);
+      errors.store = storeRes.error ?? 'Failed GET /api/admin/store';
+    }
+
+    if (txRes.ok && txRes.data) setTransactions(adaptTransactions(txRes.data));
+    else {
+      setTransactions([]);
+      errors.wallet = txRes.error ?? 'Failed GET /api/admin/wallet/transactions';
+    }
+
+    if (gencRes.ok && gencRes.data) setAgencies(adaptGencAgencies(gencRes.data));
+    else {
+      setAgencies([]);
+      errors.agencies = gencRes.error ?? 'Failed GET /api/admin/genc/applications';
+    }
+
+    if (cpRes.ok && cpRes.data) setCpAccounts(adaptCpAccounts(cpRes.data));
+    else {
+      setCpAccounts([]);
+      errors.cp = cpRes.error ?? 'Failed GET /api/admin/cp/applications';
+    }
+
+    if (notifRes.ok && notifRes.data) setNotifications(adaptNotifications(notifRes.data));
+    else {
+      setNotifications([]);
+      errors.notifications = notifRes.error ?? 'Failed GET /api/admin/notifications';
+    }
+
+    if (reportsRes.ok && reportsRes.data) setTickets(adaptReports(reportsRes.data));
+    else {
+      setTickets([]);
+      errors.support = reportsRes.error ?? 'Failed GET /api/admin/reports';
+    }
+
+    if (settingsRes.ok && settingsRes.data) {
+      const rawSettings = adaptSettingsPatch(settingsRes.data);
+      setLiveSettings(rawSettings);
+      setAppSettings((prev) => ({
+        ...prev,
+        ...(typeof rawSettings.appName === 'string' ? { appName: rawSettings.appName } : {}),
+        ...(typeof rawSettings.tagline === 'string' ? { tagline: rawSettings.tagline } : {}),
+        ...(typeof rawSettings.maintenanceMode === 'boolean'
+          ? { maintenanceMode: rawSettings.maintenanceMode }
+          : {}),
+        ...(typeof rawSettings.maintenanceMessage === 'string'
+          ? { maintenanceMessage: rawSettings.maintenanceMessage }
+          : {}),
+        ...(typeof rawSettings.registrationOpen === 'boolean'
+          ? { registrationOpen: rawSettings.registrationOpen }
+          : {}),
+      }));
+    } else {
+      setLiveSettings(null);
+      errors.settings = settingsRes.error ?? 'Failed GET /api/admin/settings';
+    }
+
+    if (auditRes.ok && auditRes.data) setAuditLogs(adaptAuditLogs(auditRes.data));
+    else {
+      setAuditLogs([]);
+      errors.security = auditRes.error ?? 'Failed GET /api/admin/audit';
+    }
+
+    setLiveErrors(errors);
+    setLiveSyncedAt(
+      new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    );
+    setLiveSyncing(false);
+
+    const errCount = Object.keys(errors).length;
+    pushToast({
+      title: errCount === 0 ? 'Production data synced' : `Sync completed with ${errCount} error(s)`,
+      detail:
+        errCount === 0
+          ? 'Loaded 12 verified Railway admin endpoints.'
+          : 'Inspect the status banner or System Health page for details.',
+      tone: errCount === 0 ? 'success' : 'warning',
+    });
+  }, [authStatus, idToken, pushToast, refreshToken]);
+
+  useEffect(() => {
+    if (authStatus === 'authorized' && idToken) {
+      void syncAllLiveData();
+    } else {
+      clearLiveState();
+    }
+  }, [authStatus, clearLiveState, idToken, syncAllLiveData]);
+
+  // Reflect the verified Super Admin session inside the RBAC table (read-only).
+  useEffect(() => {
+    if (authStatus === 'authorized' && (adminMe?.email || firebaseUser?.email)) {
+      const email = String(adminMe?.email ?? firebaseUser?.email);
+      setAdmins([
+        {
+          id: String(adminMe?.uid ?? firebaseUser?.uid ?? 'owner'),
+          name: String(adminMe?.name ?? adminMe?.displayName ?? firebaseUser?.displayName ?? 'Super Admin'),
+          email,
+          role: 'Super Admin',
+          lastLogin: 'Verified session',
+          active: true,
+          permissions: {
+            dashboard: true,
+            users: true,
+            live: true,
+            party: true,
+            pk: true,
+            gifts: true,
+            wallet: true,
+            agencies: true,
+            cp: true,
+            themes: true,
+            settings: true,
+            security: true,
+          },
+        },
+      ]);
+    } else {
+      setAdmins([]);
+    }
+  }, [adminMe, authStatus, firebaseUser]);
 
   const logAudit = useCallback(
     (module: string, action: string, target: string, severity: AuditLogRecord['severity'] = 'Info') => {
+      const actor = String(adminMe?.email ?? firebaseUser?.email ?? 'unauthenticated');
       const now = new Date();
       const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
         now.getDate()
       ).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       setAuditLogs((prev) => [
         {
-          id: `AUD-${Math.floor(900 + Math.random() * 9000)}`,
-          actor: 'Arjun Kapoor',
+          id: `LOCAL-${Date.now()}`,
+          actor,
           role: 'Super Admin',
           module,
           action,
@@ -269,7 +484,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ...prev,
       ]);
     },
-    []
+    [adminMe?.email, firebaseUser?.email]
   );
 
   const navigate = useCallback((moduleId: ModuleId, subTab: string | null = null) => {
@@ -277,128 +492,89 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setActiveSubTab(subTab);
   }, []);
 
+  // All backend write operations remain safely blocked until exact Railway routes & schemas are verified.
   const updateUser = useCallback(
-    (id: string, patch: Partial<UserRecord>, auditAction?: string) => {
-      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)));
-      if (auditAction) {
-        logAudit('Users', auditAction, id, auditAction.toLowerCase().includes('ban') ? 'Critical' : 'Info');
-      }
+    (_id: string, _patch: Partial<UserRecord>, _auditAction?: string) => {
+      blockUnverifiedWrite('Update user');
     },
-    [logAudit]
+    [blockUnverifiedWrite]
   );
 
   const adjustUserCoins = useCallback(
-    (userId: string, delta: number, reason: string) => {
-      const targetUser = users.find((u) => u.id === userId);
-      if (!targetUser) return;
-      setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, coins: Math.max(0, u.coins + delta) } : u))
-      );
-      const now = new Date();
-      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-        now.getDate()
-      ).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const tx: TransactionRecord = {
-        id: `TX-${Math.floor(75000 + Math.random() * 20000)}`,
-        userId,
-        userName: targetUser.displayName,
-        type: delta >= 0 ? 'Admin Credit' : 'Admin Deduction',
-        amountCoins: delta,
-        usdEquivalent: Number((delta * 0.0006).toFixed(2)),
-        status: 'Completed',
-        reference: `ADJ-DEMO-${Math.floor(100 + Math.random() * 899)}`,
-        createdAt: stamp,
-        note: `${reason} (simulated Phase 1 adjustment)`,
-      };
-      setTransactions((prev) => [tx, ...prev]);
-      logAudit(
-        'Wallet',
-        `${delta >= 0 ? 'Simulated coin credit' : 'Simulated coin deduction'} (${delta >= 0 ? '+' : ''}${delta.toLocaleString()})`,
-        `${userId} (${targetUser.displayName})`,
-        'Warning'
-      );
-      pushToast({
-        title: `Wallet ${delta >= 0 ? 'credited' : 'deducted'} (Demo)`,
-        detail: `${targetUser.displayName} updated by ${delta >= 0 ? '+' : ''}${delta.toLocaleString()} coins.`,
-        tone: 'success',
-      });
+    (_userId: string, _delta: number, _reason: string) => {
+      blockUnverifiedWrite('Wallet coin adjustment');
     },
-    [logAudit, pushToast, users]
+    [blockUnverifiedWrite]
   );
 
   const updateLiveStream = useCallback(
-    (id: string, patch: Partial<LiveStreamRecord>, auditAction?: string) => {
-      setLiveStreams((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
-      if (auditAction) logAudit('Live Streams', auditAction, id, patch.status === 'Ended' ? 'Warning' : 'Info');
+    (_id: string, _patch: Partial<LiveStreamRecord>, _auditAction?: string) => {
+      blockUnverifiedWrite('Live stream moderation');
     },
-    [logAudit]
+    [blockUnverifiedWrite]
   );
 
   const updatePartyRoom = useCallback(
-    (id: string, patch: Partial<PartyRoomRecord>, auditAction?: string) => {
-      setPartyRooms((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-      if (auditAction) logAudit('Party Rooms', auditAction, id);
+    (_id: string, _patch: Partial<PartyRoomRecord>, _auditAction?: string) => {
+      blockUnverifiedWrite('Party room update');
     },
-    [logAudit]
+    [blockUnverifiedWrite]
   );
 
-  const updateGuest = useCallback((id: string, patch: Partial<GuestRecord>) => {
-    setGuests((prev) => prev.map((g) => (g.id === id ? { ...g, ...patch } : g)));
-  }, []);
+  const updateGuest = useCallback(
+    (_id: string, _patch: Partial<GuestRecord>) => {
+      blockUnverifiedWrite('Guest permission update');
+    },
+    [blockUnverifiedWrite]
+  );
 
   const upsertGift = useCallback(
-    (gift: GiftRecord) => {
-      setGifts((prev) => {
-        const exists = prev.some((g) => g.id === gift.id);
-        return exists ? prev.map((g) => (g.id === gift.id ? gift : g)) : [gift, ...prev];
-      });
-      logAudit('Gifts', 'Saved gift catalogue entry', gift.name);
-      pushToast({ title: 'Gift saved', detail: `${gift.name} updated in catalogue.`, tone: 'success' });
+    (_gift: GiftRecord) => {
+      blockUnverifiedWrite('Save gift');
     },
-    [logAudit, pushToast]
+    [blockUnverifiedWrite]
   );
 
   const deleteGift = useCallback(
-    (id: string) => {
-      const target = gifts.find((g) => g.id === id);
-      setGifts((prev) => prev.filter((g) => g.id !== id));
-      logAudit('Gifts', 'Deleted gift', target?.name ?? id, 'Warning');
-      pushToast({ title: 'Gift removed', detail: target?.name ?? id, tone: 'info' });
+    (_id: string) => {
+      blockUnverifiedWrite('Delete gift');
     },
-    [gifts, logAudit, pushToast]
+    [blockUnverifiedWrite]
   );
 
   const updateAgency = useCallback(
-    (id: string, patch: Partial<AgencyRecord>, auditAction?: string) => {
-      setAgencies((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
-      if (auditAction) logAudit('Agencies', auditAction, id);
+    (_id: string, _patch: Partial<AgencyRecord>, _auditAction?: string) => {
+      blockUnverifiedWrite('Agency action');
     },
-    [logAudit]
+    [blockUnverifiedWrite]
   );
 
   const updateCpAccount = useCallback(
-    (id: string, patch: Partial<CpAccountRecord>, auditAction?: string) => {
-      setCpAccounts((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-      if (auditAction) logAudit('CP Management', auditAction, id);
+    (_id: string, _patch: Partial<CpAccountRecord>, _auditAction?: string) => {
+      blockUnverifiedWrite('CP action');
     },
-    [logAudit]
+    [blockUnverifiedWrite]
   );
 
-  const updateContentItem = useCallback((id: string, patch: Partial<ContentItemRecord>) => {
-    setContentItems((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  }, []);
+  const updateContentItem = useCallback(
+    (_id: string, _patch: Partial<ContentItemRecord>) => {
+      blockUnverifiedWrite('Content moderation');
+    },
+    [blockUnverifiedWrite]
+  );
 
-  const updateTicket = useCallback((id: string, patch: Partial<SupportTicketRecord>) => {
-    setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-  }, []);
+  const updateTicket = useCallback(
+    (_id: string, _patch: Partial<SupportTicketRecord>) => {
+      blockUnverifiedWrite('Report / ticket update');
+    },
+    [blockUnverifiedWrite]
+  );
 
   const addNotification = useCallback(
-    (n: NotificationRecord) => {
-      setNotifications((prev) => [n, ...prev]);
-      logAudit('Notifications', `Dispatched ${n.channel} announcement (demo)`, n.title);
-      pushToast({ title: `${n.channel} notification queued`, detail: n.title, tone: 'success' });
+    (_n: NotificationRecord) => {
+      blockUnverifiedWrite('Notification dispatch');
     },
-    [logAudit, pushToast]
+    [blockUnverifiedWrite]
   );
 
   const activateTheme = useCallback(
@@ -407,15 +583,14 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const found = themes.find((t) => t.id === id);
       if (found) {
         applyThemeToRoot(found);
-        logAudit('Theme Center', 'Activated theme locally', found.name);
         pushToast({
-          title: `Theme active: ${found.name}`,
-          detail: 'Applied locally across the Phase 1 demo panel.',
+          title: `Admin theme active: ${found.name}`,
+          detail: 'Applied to this console locally. Global mobile app theme broadcast awaits Railway theme route.',
           tone: 'success',
         });
       }
     },
-    [logAudit, pushToast, themes]
+    [pushToast, themes]
   );
 
   const saveTheme = useCallback(
@@ -425,10 +600,13 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return exists ? prev.map((t) => (t.id === updated.id ? updated : t)) : [...prev, updated];
       });
       if (updated.isActive) applyThemeToRoot(updated);
-      logAudit('Theme Center', 'Saved custom theme', updated.name);
-      pushToast({ title: 'Theme saved locally', detail: updated.name, tone: 'success' });
+      pushToast({
+        title: 'Console theme saved locally',
+        detail: `${updated.name} (mobile broadcast pending Railway theme endpoint).`,
+        tone: 'success',
+      });
     },
-    [logAudit, pushToast]
+    [pushToast]
   );
 
   const duplicateTheme = useCallback(
@@ -462,47 +640,39 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const resetThemesToDefault = useCallback(() => {
     setThemes(BUILT_IN_THEMES);
     applyThemeToRoot(BUILT_IN_THEMES[0]);
-    logAudit('Theme Center', 'Reset themes to defaults', 'Crimson Obsidian');
-    pushToast({ title: 'Themes reset', detail: 'Restored Crimson Obsidian default.', tone: 'info' });
-  }, [logAudit, pushToast]);
+    pushToast({ title: 'Themes reset', detail: 'Restored 12 built-in themes (Crimson Obsidian active).', tone: 'info' });
+  }, [pushToast]);
 
   const previewTheme = useCallback((theme: ThemeConfig) => {
     applyThemeToRoot(theme);
   }, []);
 
   const saveAppSettings = useCallback(
-    (settings: AppSettingsState) => {
-      setAppSettings(settings);
-      try {
-        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-      } catch {
-        // Ignore
-      }
-      logAudit('App Settings', 'Updated platform configuration (demo)', settings.appName);
-      pushToast({ title: 'Settings saved locally', detail: 'Changes stored in Phase 1 demo state.', tone: 'success' });
+    (_settings: AppSettingsState) => {
+      blockUnverifiedWrite('Save global app settings');
     },
-    [logAudit, pushToast]
+    [blockUnverifiedWrite]
   );
 
-  const updateDevice = useCallback((id: string, patch: Partial<DeviceSessionRecord>) => {
-    setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
-  }, []);
+  const updateDevice = useCallback(
+    (_id: string, _patch: Partial<DeviceSessionRecord>) => {
+      blockUnverifiedWrite('Revoke device session');
+    },
+    [blockUnverifiedWrite]
+  );
 
   const updateAdmin = useCallback(
-    (id: string, patch: Partial<AdminAccountRecord>) => {
-      setAdmins((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
-      logAudit('Security & RBAC', 'Updated admin permissions/status', id, 'Warning');
+    (_id: string, _patch: Partial<AdminAccountRecord>) => {
+      blockUnverifiedWrite('Update admin RBAC');
     },
-    [logAudit]
+    [blockUnverifiedWrite]
   );
 
   const addAdmin = useCallback(
-    (admin: AdminAccountRecord) => {
-      setAdmins((prev) => [admin, ...prev]);
-      logAudit('Security & RBAC', 'Created staff/admin account (demo)', admin.email, 'Warning');
-      pushToast({ title: 'Account created (Demo)', detail: admin.email, tone: 'success' });
+    (_admin: AdminAccountRecord) => {
+      blockUnverifiedWrite('Create admin account');
     },
-    [logAudit, pushToast]
+    [blockUnverifiedWrite]
   );
 
   return (
@@ -572,7 +742,12 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         addAdmin,
         auditLogs,
         logAudit,
-        integrations,
+        liveSyncing,
+        liveErrors,
+        liveSyncedAt,
+        liveDashboard,
+        liveSettings,
+        syncAllLiveData,
       }}
     >
       {children}

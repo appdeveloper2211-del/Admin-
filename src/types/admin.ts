@@ -410,7 +410,7 @@ export interface IntegrationCardRecord {
   id: string;
   name: string;
   provider: string;
-  status: 'Demo Mode' | 'Planned (Phase 2)';
+  status: 'Connected' | 'Pending Schema' | 'Unavailable';
   lastChecked: string;
   endpointLabel: string;
   description: string;

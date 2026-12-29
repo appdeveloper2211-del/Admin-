@@ -182,7 +182,7 @@ export const AgenciesPage: React.FC = () => {
         onClose={() => setReviewTarget(null)}
         onConfirm={confirmReview}
         title={reviewTarget ? `${reviewTarget.approve ? 'Approve' : 'Reject'} ${reviewTarget.agency.name}?` : ''}
-        description="Updates this agency application status in the local Phase 1 demo dataset."
+        description="Agency approval/rejection writes are disabled until the exact Railway GenC write endpoint is verified."
         confirmLabel={reviewTarget?.approve ? 'Approve' : 'Reject'}
         destructive={!reviewTarget?.approve}
       />

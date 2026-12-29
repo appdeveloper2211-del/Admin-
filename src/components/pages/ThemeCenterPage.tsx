@@ -119,9 +119,9 @@ export const ThemeCenterPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        meta="Global Theme Customization Center · Local Phase 1 Changes"
+        meta="Global Theme Studio · 12 Built-In Themes (Console Preview)"
         title="Theme Studio"
-        subtitle="Switch between 12 ready-made premium themes, tune global color tokens and individual app screens, preview live, duplicate, schedule, and publish locally."
+        subtitle="Switch between 12 ready-made premium themes, tune global color tokens and screen previews locally. Global mobile app theme broadcast awaits Railway theme endpoint verification."
         actions={
           <>
             <button
@@ -551,7 +551,7 @@ export const ThemeCenterPage: React.FC = () => {
       <Modal open={scheduleOpen} onClose={() => setScheduleOpen(false)} title="Schedule Theme Activation" width="sm">
         <form onSubmit={handleSchedule} className="space-y-4">
           <p className="text-xs text-[var(--sp-muted)]">
-            Schedule <strong className="text-[var(--sp-text)]">{draft.name}</strong> for local Phase 1 preview planning.
+            Save a local schedule note for <strong className="text-[var(--sp-text)]">{draft.name}</strong>. Remote broadcast scheduling awaits Railway theme endpoint verification.
           </p>
           <div>
             <FieldLabel label="Activation Date & Time" />
@@ -578,9 +578,9 @@ export const ThemeCenterPage: React.FC = () => {
         open={publishConfirm}
         onClose={() => setPublishConfirm(false)}
         onConfirm={handleActivate}
-        title="Publish Global Theme (Local Demo)?"
-        description={`Publishes "${draft.name}" as the active global theme in local Phase 1 storage. Production app broadcast requires Phase 2 backend integration.`}
-        confirmLabel="Publish Locally"
+        title="Apply Theme to Admin Console?"
+        description={`Applies "${draft.name}" as the active admin console theme. Mobile app theme broadcast awaits Railway theme endpoint verification.`}
+        confirmLabel="Apply Theme"
         destructive={false}
       />
 

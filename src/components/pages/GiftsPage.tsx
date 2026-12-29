@@ -312,7 +312,7 @@ export const GiftsPage: React.FC = () => {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && deleteGift(deleteTarget.id)}
         title={deleteTarget ? `Delete ${deleteTarget.name}?` : ''}
-        description="Removes this item from the local Phase 1 gift catalogue."
+        description="Gift deletion is disabled until the exact Railway gift CRUD endpoint is verified."
         confirmLabel="Delete Gift"
       />
     </div>

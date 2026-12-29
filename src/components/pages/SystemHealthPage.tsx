@@ -1,139 +1,225 @@
 import React, { useState } from 'react';
-import { Server, Settings2 } from 'lucide-react';
-import { useAdmin } from '../../context/AdminContext';
-import type { IntegrationCardRecord } from '../../types/admin';
-import { FieldLabel, Modal, PageHeader, StatusText } from '../ui/Primitives';
+import { CheckCircle2, RefreshCw, Server, ShieldAlert, XCircle } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { ENDPOINT_REGISTRY, sunopartyApi } from '../../services/sunopartyApi';
+import { DataTable, MetricCard, PageHeader, StatusText } from '../ui/Primitives';
 
 export const SystemHealthPage: React.FC = () => {
-  const { integrations, pushToast } = useAdmin();
-  const [selected, setSelected] = useState<IntegrationCardRecord | null>(null);
+  const {
+    backendUrl,
+    health,
+    healthLoading,
+    healthError,
+    healthCheckedAt,
+    checkHealth,
+    firebaseConfig,
+    authStatus,
+    setLoginModalOpen,
+  } = useAuth();
+
+  const [publicCheck, setPublicCheck] = useState<{
+    loading: boolean;
+    giftsCount?: number;
+    roomsCount?: number;
+    videosCount?: number;
+    error?: string;
+  }>({ loading: false });
+
+  const runPublicReadCheck = async () => {
+    setPublicCheck({ loading: true });
+    const [g, r, v] = await Promise.all([
+      sunopartyApi.getPublicGifts(),
+      sunopartyApi.getPublicRooms(),
+      sunopartyApi.getPublicVideos(),
+    ]);
+    if (!g.ok && !r.ok && !v.ok) {
+      setPublicCheck({ loading: false, error: g.error ?? r.error ?? v.error ?? 'Failed public check' });
+      return;
+    }
+    setPublicCheck({
+      loading: false,
+      giftsCount: g.data?.gifts?.length ?? 0,
+      roomsCount: r.data?.rooms?.length ?? 0,
+      videosCount: v.data?.videos?.length ?? 0,
+      error: !g.ok || !r.ok || !v.ok ? (g.error || r.error || v.error || undefined) : undefined,
+    });
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        meta="Phase 1 Demo Status · No Live Production Connections"
+        meta={`Live Railway Target · ${backendUrl}`}
         title="System Health & Integrations"
-        subtitle="Review readiness cards for Firebase, Railway, Agora RTC, WebSocket, Vercel, GitHub, and Push Notifications before Phase 2 connection."
+        subtitle="Live health telemetry from GET /api/health, Firebase Client SDK configuration status, and the verified vs pending Railway endpoint mapping."
+        actions={
+          <button
+            type="button"
+            disabled={healthLoading}
+            onClick={() => void checkHealth()}
+            className="sp-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium min-h-[40px] disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${healthLoading ? 'animate-spin' : ''}`} />
+            {healthLoading ? 'Checking...' : 'Check /api/health'}
+          </button>
+        }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        {integrations.map((svc) => (
-          <div key={svc.id} className="sp-card rounded-xl p-5 flex flex-col justify-between gap-4">
+      {healthError && (
+        <div className="p-4 rounded-xl bg-rose-950/35 border border-rose-700/50 text-sm text-rose-200 flex items-start gap-3">
+          <XCircle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
+          <div>
+            <div className="font-semibold">Unable to reach Railway health endpoint</div>
+            <p className="text-xs text-rose-200/85 mt-0.5">{healthError}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Real Health Telemetry from GET /api/health */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label="Backend Status"
+          value={healthLoading ? 'Checking' : health?.ok ? 'Online (ok: true)' : 'Unreachable'}
+          hint={health?.service ? `Service: ${health.service}` : healthCheckedAt ? `Checked ${healthCheckedAt}` : 'Not checked yet'}
+          gold={Boolean(health?.ok)}
+        />
+        <MetricCard
+          label="Firebase Admin (Server)"
+          value={health ? (health.firebaseAdminReady ? 'Ready' : 'Not Ready') : '—'}
+          hint={health?.ownerAdminConfigured ? 'Owner admin configured' : 'Waiting for health'}
+        />
+        <MetricCard
+          label="Agora RTC & Persistence"
+          value={health ? `${health.agoraConfigured ? 'Agora OK' : 'Off'} / ${health.persistenceConfigured ? 'DB OK' : 'Off'}` : '—'}
+          hint={health?.nodeVersion ? `Node ${health.nodeVersion}` : 'Server-side secrets only'}
+        />
+        <MetricCard
+          label="Admin Auth Gate"
+          value={authStatus === 'authorized' ? 'Owner Verified' : authStatus === 'firebase-unconfigured' ? 'Config Needed' : 'Signed Out'}
+          hint={firebaseConfig.configured ? `Project: ${firebaseConfig.projectId}` : 'Set VITE_FIREBASE_* env vars'}
+        />
+      </div>
+
+      {/* Capabilities + Firebase Web Config Card + Public Probe */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 sp-card rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="flex items-start justify-between gap-2">
-                <Server className="w-5 h-5 text-[var(--sp-accent)] shrink-0" />
-                <StatusText label={svc.status} tone={svc.status === 'Demo Mode' ? 'gold' : 'muted'} />
-              </div>
-              <h3 className="text-base font-semibold text-[var(--sp-text)] mt-3">{svc.name}</h3>
-              <p className="text-xs text-[var(--sp-muted)] mt-0.5">{svc.provider} · {svc.endpointLabel}</p>
-              <p className="text-xs text-[var(--sp-muted)] mt-2.5 leading-relaxed">{svc.description}</p>
+              <h2 className="text-base font-semibold text-[var(--sp-text)]">Railway Backend Capabilities</h2>
+              <p className="text-xs text-[var(--sp-muted)] mt-0.5">
+                Reported live by <span className="font-mono-tabular">GET /api/health</span>
+                {healthCheckedAt ? ` · Checked ${healthCheckedAt}` : ''}
+              </p>
             </div>
-            <div className="pt-3 border-t border-[var(--sp-border-subtle)] flex items-center justify-between gap-2">
-              <span className="text-[11px] text-[var(--sp-muted)] truncate">{svc.lastChecked}</span>
-              <button
-                type="button"
-                onClick={() => setSelected(svc)}
-                className="sp-btn-ghost inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                Configure
-              </button>
-            </div>
+            <Server className="w-5 h-5 text-[var(--sp-accent)] shrink-0" />
           </div>
-        ))}
-      </div>
 
-      {/* Phase 2 Integration Requirements & Build Instructions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="sp-card rounded-xl p-6 space-y-3">
-          <h2 className="text-base font-semibold text-[var(--sp-text)]">Phase 2 Backend Connection Requirements</h2>
-          <ul className="text-sm text-[var(--sp-muted)] space-y-2 list-disc pl-5 leading-relaxed">
-            <li>Connect <strong className="text-[var(--sp-text)]">existing Firebase Authentication</strong> with verified ID tokens and custom admin role claims.</li>
-            <li>Map <strong className="text-[var(--sp-text)]">existing Firestore collections</strong> (users, rooms, gifts, cp_pairs, agencies) without duplicating databases.</li>
-            <li>Implement <strong className="text-[var(--sp-text)]">Railway API adapters</strong> against the typed interfaces in <span className="font-mono-tabular text-xs text-[var(--sp-accent)]">src/services/sunopartyApi.ts</span>.</li>
-            <li>Enforce all financial actions, badge toggles, bans, and RBAC checks strictly on the server — never frontend-only.</li>
-          </ul>
-        </div>
-
-        <div className="sp-card rounded-xl p-6 space-y-3">
-          <h2 className="text-base font-semibold text-[var(--sp-text)]">Build Instructions</h2>
-          <div className="space-y-2 text-xs font-mono-tabular text-[var(--sp-text)]">
-            <div className="p-3 rounded-lg bg-[var(--sp-bg)] border border-[var(--sp-border-subtle)]">
-              npm install
-            </div>
-            <div className="p-3 rounded-lg bg-[var(--sp-bg)] border border-[var(--sp-border-subtle)]">
-              npm run dev
-            </div>
-            <div className="p-3 rounded-lg bg-[var(--sp-bg)] border border-[var(--sp-border-subtle)]">
-              npm run build
-            </div>
-          </div>
-          <p className="text-xs text-[var(--sp-muted)] pt-1">
-            Isolated frontend Vite bundle outputs to <span className="font-mono-tabular">dist/</span>, ready for separate repository hosting on Vercel once approved.
-          </p>
-        </div>
-      </div>
-
-      <Modal
-        open={Boolean(selected)}
-        onClose={() => setSelected(null)}
-        title={selected ? `${selected.name} · Configuration Preview` : ''}
-        subtitle={selected ? `${selected.provider} — Phase 1 Demo Mode Only` : ''}
-      >
-        {selected && (
-          <div className="space-y-4">
-            <p className="text-xs text-[var(--sp-accent)]">
-              No live credentials are stored or transmitted in Phase 1. Populate secrets server-side during Phase 2 approval.
-            </p>
-            <div className="space-y-3">
-              {selected.configFields.map((field) => (
-                <div key={field.key}>
-                  <FieldLabel label={field.label} />
-                  <input
-                    readOnly
-                    value={field.value}
-                    className="sp-input w-full rounded-lg px-3 py-2 text-sm font-mono-tabular opacity-85"
-                  />
-                </div>
+          {health?.capabilities && health.capabilities.length > 0 ? (
+            <div className="flex flex-wrap gap-2 text-xs font-mono-tabular text-[var(--sp-text)]">
+              {health.capabilities.map((cap) => (
+                <span key={cap} className="px-2.5 py-1 rounded bg-[var(--sp-bg)] border border-[var(--sp-border-subtle)]">
+                  {cap}
+                </span>
               ))}
             </div>
-            <div className="pt-3 border-t border-[var(--sp-border-subtle)]">
-              <div className="text-xs font-medium text-[var(--sp-muted)] mb-2">Recent Logs</div>
-              {selected.errorLogs.length === 0 ? (
-                <p className="text-xs text-[var(--sp-muted)]">No logs recorded in local demo mode.</p>
-              ) : (
-                selected.errorLogs.map((log) => (
-                  <p key={log} className="text-xs font-mono-tabular text-[var(--sp-text)] bg-[var(--sp-bg)] p-2.5 rounded-lg border border-[var(--sp-border-subtle)]">
-                    {log}
-                  </p>
-                ))
-              )}
+          ) : (
+            <p className="text-xs text-[var(--sp-muted)]">No live capability list received yet.</p>
+          )}
+
+          <div className="pt-3 border-t border-[var(--sp-border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-[var(--sp-muted)]">
+              {publicCheck.giftsCount !== undefined
+                ? `Public read check: ${publicCheck.giftsCount} gifts · ${publicCheck.roomsCount} rooms · ${publicCheck.videosCount} videos`
+                : publicCheck.error
+                ? `Public check error: ${publicCheck.error}`
+                : 'Test read-only public Railway endpoints (/api/gifts, /api/rooms, /api/videos).'}
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="sp-btn-ghost px-4 py-2 rounded-lg text-xs font-medium"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  pushToast({
-                    title: 'Demo connectivity note',
-                    detail: `${selected.name} remains intentionally disconnected in Phase 1.`,
-                    tone: 'info',
-                  });
-                }}
-                className="sp-btn-primary px-4 py-2 rounded-lg text-xs font-medium"
-              >
-                Check Status
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={publicCheck.loading}
+              onClick={() => void runPublicReadCheck()}
+              className="sp-btn-ghost px-3.5 py-2 rounded-lg text-xs font-medium shrink-0 disabled:opacity-50"
+            >
+              {publicCheck.loading ? 'Testing...' : 'Test Public Read'}
+            </button>
           </div>
-        )}
-      </Modal>
+        </div>
+
+        <div className="sp-card rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-[var(--sp-text)]">Firebase Client SDK</h2>
+            {firebaseConfig.configured ? (
+              <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+            ) : (
+              <ShieldAlert className="w-5 h-5 text-amber-400" />
+            )}
+          </div>
+          {firebaseConfig.configured ? (
+            <div className="text-xs text-[var(--sp-muted)] space-y-1.5">
+              <div>Status: <span className="text-emerald-400 font-medium">Configured</span></div>
+              <div>Project: <span className="font-mono-tabular text-[var(--sp-text)]">{firebaseConfig.projectId}</span></div>
+              <div>Auth Domain: <span className="font-mono-tabular text-[var(--sp-text)]">{firebaseConfig.authDomain}</span></div>
+              <button
+                type="button"
+                onClick={() => setLoginModalOpen(true)}
+                className="sp-btn-primary w-full mt-2 px-3 py-2 rounded-lg text-xs font-medium"
+              >
+                {authStatus === 'authorized' ? 'Manage Session' : 'Sign In with Firebase'}
+              </button>
+            </div>
+          ) : (
+            <div className="text-xs text-[var(--sp-muted)] space-y-2">
+              <p>Add these public client env vars (no admin secrets) to enable real sign-in:</p>
+              <div className="font-mono-tabular text-[11px] text-amber-300 space-y-0.5">
+                {firebaseConfig.missingKeys.map((k) => (
+                  <div key={k}>• {k}</div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Exact Endpoint Mapping Table */}
+      <div className="sp-card rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--sp-border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--sp-text)]">Verified Railway Endpoint Mapping</h2>
+            <p className="text-xs text-[var(--sp-muted)] mt-0.5">
+              Only paths directly verified against Railway are called. Missing routes are marked pending instead of guessing.
+            </p>
+          </div>
+          <span className="text-xs text-[var(--sp-accent)] font-mono-tabular whitespace-nowrap">
+            {ENDPOINT_REGISTRY.filter((e) => e.status !== 'pending-schema').length} verified · {ENDPOINT_REGISTRY.filter((e) => e.status === 'pending-schema').length} pending
+          </span>
+        </div>
+
+        <DataTable
+          rows={ENDPOINT_REGISTRY.map((e, i) => ({ ...e, id: `${e.module}-${i}` }))}
+          columns={[
+            { key: 'module', label: 'Module', render: (e) => <span className="font-medium text-[var(--sp-text)]">{e.module}</span> },
+            { key: 'method', label: 'Method', render: (e) => <span className="font-mono-tabular text-xs text-[var(--sp-accent)]">{e.method}</span> },
+            { key: 'path', label: 'Endpoint Path', render: (e) => <span className="font-mono-tabular text-xs text-[var(--sp-text)]">{e.path}</span> },
+            { key: 'auth', label: 'Auth', render: (e) => <span className="text-xs text-[var(--sp-muted)]">{e.auth}</span> },
+            {
+              key: 'status',
+              label: 'Status',
+              render: (e) => (
+                <StatusText
+                  label={
+                    e.status === 'verified-public'
+                      ? 'Verified (200)'
+                      : e.status === 'verified-protected'
+                      ? 'Verified (401 Auth)'
+                      : 'Pending Schema'
+                  }
+                  tone={e.status === 'verified-public' ? 'success' : e.status === 'verified-protected' ? 'info' : 'warning'}
+                />
+              ),
+            },
+            { key: 'notes', label: 'Notes', render: (e) => <span className="text-xs text-[var(--sp-muted)]">{e.notes}</span> },
+          ]}
+        />
+      </div>
     </div>
   );
 };

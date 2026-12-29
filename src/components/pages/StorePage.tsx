@@ -42,7 +42,7 @@ export const StorePage: React.FC = () => {
           />
           <button
             type="button"
-            onClick={() => pushToast({ title: 'Store banner updated (Demo)', tone: 'success' })}
+            onClick={() => pushToast({ title: 'Write action disabled', detail: 'Store banner update route is pending Railway verification.', tone: 'warning' })}
             className="sp-btn-primary px-4 py-2 rounded-lg text-xs font-medium min-h-[38px]"
           >
             Update Banner

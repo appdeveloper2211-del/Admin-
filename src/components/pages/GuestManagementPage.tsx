@@ -64,7 +64,7 @@ export const GuestManagementPage: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => pushToast({ title: 'Guest capacity updated', detail: `Set to ${maxGuestCapacity} seats (demo).`, tone: 'success' })}
+            onClick={() => pushToast({ title: 'Write action disabled', detail: 'Guest capacity endpoint is pending Railway verification.', tone: 'warning' })}
             className="sp-btn-primary px-4 py-2 rounded-lg text-sm font-medium min-h-[40px]"
           >
             Apply Capacity Limit

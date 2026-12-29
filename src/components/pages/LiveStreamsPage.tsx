@@ -40,11 +40,7 @@ export const LiveStreamsPage: React.FC = () => {
   const confirmEndSession = () => {
     if (!endingTarget) return;
     updateLiveStream(endingTarget.id, { status: 'Ended', viewers: 0 }, 'Ended live session');
-    pushToast({
-      title: 'Live session ended (Demo)',
-      detail: `${endingTarget.hostName} · ${endingTarget.id}`,
-      tone: 'warning',
-    });
+    // Gated by AdminContext.updateLiveStream until Railway write route is verified.
   };
 
   return (
@@ -237,7 +233,7 @@ export const LiveStreamsPage: React.FC = () => {
         onClose={() => setEndingTarget(null)}
         onConfirm={confirmEndSession}
         title={endingTarget ? `End ${endingTarget.hostName}'s live session?` : ''}
-        description="Viewers will be disconnected immediately in production. This updates demo state only in Phase 1."
+        description="Force-ending live streams is disabled until the exact Railway moderation endpoint is verified."
         confirmLabel="End Session"
       />
     </div>

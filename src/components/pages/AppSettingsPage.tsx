@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { FieldLabel, FilterTabs, PageHeader, ToggleSwitch } from '../ui/Primitives';
@@ -8,6 +8,10 @@ export const AppSettingsPage: React.FC = () => {
   const [draft, setDraft] = useState(appSettings);
   const [tab, setTab] = useState('general');
 
+  useEffect(() => {
+    setDraft(appSettings);
+  }, [appSettings]);
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     saveAppSettings(draft);
@@ -16,7 +20,7 @@ export const AppSettingsPage: React.FC = () => {
   return (
     <form onSubmit={handleSave} className="space-y-6">
       <PageHeader
-        meta="System Configuration · Local Demo Persistence"
+        meta="System Configuration · GET /api/admin/settings (Writes Pending)"
         title="App Settings"
         subtitle="Configure brand identity, splash/maintenance mode, authentication providers, live/party/PK rules, coin/VIP policy, notifications, and security."
         actions={
@@ -66,7 +70,7 @@ export const AppSettingsPage: React.FC = () => {
             <div className="py-3 border-t border-[var(--sp-border-subtle)] flex items-center justify-between gap-4">
               <div>
                 <div className="text-sm font-medium text-[var(--sp-text)]">App Maintenance Mode</div>
-                <div className="text-xs text-[var(--sp-muted)]">Displays scheduled downtime banner on launch (demo).</div>
+                <div className="text-xs text-[var(--sp-muted)]">Displays scheduled downtime banner on launch (write route pending verification).</div>
               </div>
               <ToggleSwitch
                 checked={draft.maintenanceMode}

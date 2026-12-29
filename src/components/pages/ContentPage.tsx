@@ -113,7 +113,6 @@ export const ContentPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       updateContentItem(c.id, { status: 'Removed', visibility: 'Removed' });
-                      pushToast({ title: 'Content hidden (Demo)', detail: c.title, tone: 'warning' });
                     }}
                     className="sp-btn-ghost p-2 rounded-lg text-rose-400"
                     title="Remove content"

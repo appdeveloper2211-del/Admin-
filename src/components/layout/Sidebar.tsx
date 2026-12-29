@@ -340,9 +340,9 @@ export const Sidebar: React.FC<{
 
         {!isNarrow && (
           <div className="px-4 py-3 border-t border-[var(--sp-border-subtle)] shrink-0">
-            <p className="text-[11px] font-medium text-[var(--sp-accent)]">Phase 1 · Design Demo</p>
+            <p className="text-[11px] font-medium text-[var(--sp-accent)]">Production · Railway API</p>
             <p className="text-[11px] text-[var(--sp-muted)] mt-0.5 leading-snug">
-              Local sample data. No live Firebase or Railway connection.
+              Authenticated live backend session. No simulated data.
             </p>
           </div>
         )}

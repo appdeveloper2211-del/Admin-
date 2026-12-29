@@ -23,12 +23,8 @@ export const PkBattlesPage: React.FC = () => {
     return `${m}:${String(s).padStart(2, '0')}`;
   };
 
-  const endBattle = (id: string, winner: 'Team A' | 'Team B' | 'Draw') => {
-    setPkBattles((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, status: 'Completed', remainingSeconds: 0, winner } : b))
-    );
-    logAudit('PK Battles', `Settled battle (${winner})`, id);
-    pushToast({ title: 'PK Battle ended (Demo)', detail: `${id} winner: ${winner}`, tone: 'info' });
+  const endBattle = (id: string, _winner: 'Team A' | 'Team B' | 'Draw') => {
+    pushToast({ title: 'Write action disabled', detail: `PK battle settle route for ${id} is pending verification.`, tone: 'warning' });
   };
 
   return (
@@ -66,7 +62,7 @@ export const PkBattlesPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {ongoing.length === 0 ? (
             <div className="sp-card rounded-xl p-8 lg:col-span-2 text-center text-sm text-[var(--sp-muted)]">
-              No active PK battles right now in the local demo.
+              No active PK battles returned (Railway PK route pending verification).
             </div>
           ) : (
             ongoing.map((b) => {
@@ -269,8 +265,7 @@ export const PkBattlesPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              logAudit('PK Battles', 'Saved PK configuration (demo)', `${pkSettings.defaultDurationMinutes}m default`);
-              pushToast({ title: 'PK settings saved locally', tone: 'success' });
+              pushToast({ title: 'Write action disabled', detail: 'Railway PK configuration route is pending verification. No production data was modified.', tone: 'warning' });
             }}
             className="sp-btn-primary px-4 py-2 rounded-lg text-sm font-medium min-h-[40px]"
           >

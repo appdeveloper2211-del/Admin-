@@ -307,7 +307,7 @@ export const ConfirmDialog: React.FC<{
   <Modal open={open} onClose={onClose} title={title} width="sm">
     <p className="text-sm text-[var(--sp-muted)] leading-relaxed">{description}</p>
     <p className="text-xs text-[var(--sp-accent)] mt-3">
-      Phase 1 notice: This action updates local demo state only. In Phase 2 it requires backend authorization.
+      Production safeguard: write actions remain disabled until the corresponding Railway route and payload schema are verified.
     </p>
     <div className="flex items-center justify-end gap-2.5 mt-6">
       <button

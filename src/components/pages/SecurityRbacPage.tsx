@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, ShieldCheck } from 'lucide-react';
-import { PERMISSION_KEYS } from '../../data/demoData';
+import { PERMISSION_KEYS } from '../../data/defaults';
 import { useAdmin } from '../../context/AdminContext';
 import type { AdminAccountRecord, AdminRole } from '../../types/admin';
 import {
@@ -50,7 +50,7 @@ export const SecurityRbacPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        meta="Role-Based Access Control · Backend Enforced in Phase 2"
+        meta="Role-Based Access Control · Server-Side Enforced via Railway /api/admin/me"
         title="Admin Security & Permissions"
         subtitle="Manage Super Admin, Admin, Staff, and Moderator accounts, configure module permissions, and inspect activity logs & security events."
         actions={

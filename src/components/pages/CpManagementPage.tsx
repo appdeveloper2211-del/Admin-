@@ -68,7 +68,7 @@ export const CpManagementPage: React.FC = () => {
         <MetricCard
           label="Combined CP Affinity"
           value={cpAccounts.reduce((s, c) => s + c.affinityPoints, 0).toLocaleString()}
-          hint="Cumulative demo points"
+          hint="From production CP records"
         />
       </div>
 

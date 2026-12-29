@@ -93,7 +93,6 @@ export const DevicesPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       updateDevice(d.id, { sessionState: 'Revoked', authorized: false });
-                      pushToast({ title: 'Session revoked (Demo)', detail: `${d.userName} · ${d.model}`, tone: 'warning' });
                     }}
                     className="sp-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-400"
                   >

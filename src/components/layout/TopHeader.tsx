@@ -1,7 +1,7 @@
 import React from 'react';
-import { Menu, Palette, Search } from 'lucide-react';
-import { ASSETS } from '../../data/assets';
+import { Menu, Palette, Search, ShieldCheck } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
+import { useAuth } from '../../context/AuthContext';
 import { NAV_GROUPS } from './Sidebar';
 import { AvatarImage } from '../ui/Primitives';
 
@@ -9,8 +9,14 @@ export const TopHeader: React.FC<{
   onOpenMobileMenu: () => void;
 }> = ({ onOpenMobileMenu }) => {
   const { activeModule, navigate, setGlobalSearchOpen } = useAdmin();
+  const { firebaseUser, adminMe, setLoginModalOpen } = useAuth();
 
   const currentItem = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === activeModule);
+
+  const authLabel = String(
+    adminMe?.name ?? adminMe?.displayName ?? firebaseUser?.displayName ?? firebaseUser?.email ?? 'Super Admin'
+  );
+  const authSub = String(adminMe?.role ?? 'Super Admin');
 
   return (
     <header
@@ -40,14 +46,14 @@ export const TopHeader: React.FC<{
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
         <button
           type="button"
           onClick={() => setGlobalSearchOpen(true)}
           className="sp-btn-ghost inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[var(--sp-muted)] hover:text-[var(--sp-text)] min-h-[38px] whitespace-nowrap shrink-0"
         >
           <Search className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">Quick Jump</span>
+          <span className="hidden lg:inline">Quick Jump</span>
         </button>
 
         <button
@@ -56,22 +62,28 @@ export const TopHeader: React.FC<{
           className="sp-btn-ghost hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[var(--sp-accent)] min-h-[38px] whitespace-nowrap shrink-0"
         >
           <Palette className="w-3.5 h-3.5" />
-          <span>Themes</span>
+          <span className="hidden xl:inline">Themes</span>
         </button>
 
         <button
           type="button"
-          onClick={() => navigate('security')}
+          onClick={() => setLoginModalOpen(true)}
           className="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-lg hover:bg-white/5 transition-colors shrink-0"
-          title="Super Admin Account & RBAC"
+          title="Super Admin Session"
         >
-          <AvatarImage src={ASSETS.avatarAdmin} name="Arjun Kapoor" size="sm" goldRing />
+          <AvatarImage
+            src={firebaseUser?.photoURL ?? ''}
+            name={authLabel}
+            size="sm"
+            goldRing
+          />
           <div className="hidden md:block text-left leading-tight">
-            <div className="text-xs font-medium text-[var(--sp-text)] whitespace-nowrap">
-              Arjun Kapoor
+            <div className="text-xs font-medium text-[var(--sp-text)] whitespace-nowrap flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span className="max-w-[140px] truncate">{authLabel}</span>
             </div>
             <div className="text-[11px] text-[var(--sp-accent)] whitespace-nowrap">
-              Super Admin
+              {authSub}
             </div>
           </div>
         </button>

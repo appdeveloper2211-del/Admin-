@@ -174,7 +174,7 @@ export const PartyRoomsPage: React.FC = () => {
         open={Boolean(liveSeatRoom)}
         onClose={() => setSeatRoom(null)}
         title={liveSeatRoom ? `Seat Control · ${liveSeatRoom.name}` : ''}
-        subtitle="Lock/unlock seats or mute active microphones (demo state)"
+        subtitle="Seat lock/mute actions are disabled until the Railway seat control route is verified."
         width="lg"
       >
         {liveSeatRoom && (

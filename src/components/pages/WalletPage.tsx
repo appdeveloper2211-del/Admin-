@@ -31,22 +31,22 @@ export const WalletPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        meta="Economy & Growth · Phase 1 Simulated Ledger"
+        meta="Economy & Growth · Production Ledger (GET /api/admin/wallet/transactions)"
         title="Coins & Wallet Management"
-        subtitle="Inspect user coin balances, purchase history, coin packages, refunds, and run simulated manual credit/deduction adjustments."
+        subtitle="Inspect production wallet transactions from Railway. Manual coin credits, deductions, and refunds remain disabled until write routes and idempotency schemas are verified."
       />
 
       <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-950/25 border border-amber-700/40 text-xs text-amber-200/90">
         <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
         <p>
-          All financial actions are simulated locally in Phase 1. In Phase 2, every credit, deduction, and refund must execute through the authorized Railway backend API against the existing SUNOPARTY wallet ledger — never create a parallel coin database.
+          Read-only production protection is active. No wallet balances or ledger entries are modified until exact Railway write endpoints and payload schemas are verified.
         </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <MetricCard label="Sampled User Wallet Total" value={totalUserCoins.toLocaleString()} gold hint={`${users.length} demo accounts`} />
-        <MetricCard label="Recorded Transactions" value={String(transactions.length)} hint="Includes simulated admin credits" />
-        <MetricCard label="Active Coin Packages" value={String(coinPackages.filter((p) => p.active).length)} hint="USD storefront tiers" />
+        <MetricCard label="Loaded User Wallet Total" value={users.length > 0 ? totalUserCoins.toLocaleString() : '—'} gold hint={`${users.length} production account(s)`} />
+        <MetricCard label="Recorded Transactions" value={String(transactions.length)} hint="From GET /api/admin/wallet/transactions" />
+        <MetricCard label="Active Coin Packages" value={coinPackages.length > 0 ? String(coinPackages.filter((p) => p.active).length) : '—'} hint="Pending packages endpoint" />
       </div>
 
       <FilterTabs
@@ -119,7 +119,7 @@ export const WalletPage: React.FC = () => {
 
       {tab === 'adjust' && (
         <form onSubmit={handleAdjust} className="sp-card rounded-xl p-6 max-w-xl space-y-4">
-          <h2 className="text-base font-semibold text-[var(--sp-text)]">Manual Coin Adjustment (Simulated)</h2>
+          <h2 className="text-base font-semibold text-[var(--sp-text)]">Manual Coin Adjustment (Write Pending)</h2>
           <div>
             <FieldLabel label="Target User" />
             <select
@@ -169,9 +169,11 @@ export const WalletPage: React.FC = () => {
           </div>
           <button
             type="submit"
-            className="sp-btn-primary px-4 py-2 rounded-lg text-sm font-medium min-h-[40px]"
+            disabled
+            title="Disabled until Railway wallet write endpoint & payload schema are verified"
+            className="sp-btn-primary px-4 py-2 rounded-lg text-sm font-medium min-h-[40px] opacity-50 cursor-not-allowed"
           >
-            Run Simulated {adjMode === 'credit' ? 'Credit' : 'Deduction'}
+            Submit {adjMode === 'credit' ? 'Credit' : 'Deduction'} (Endpoint Pending)
           </button>
         </form>
       )}

@@ -96,11 +96,8 @@ export const UsersPage: React.FC = () => {
         ? 'Frozen'
         : 'Active';
     updateUser(user.id, { status: nextStatus, online: nextStatus === 'Active' ? user.online : false }, `${action} account`);
-    pushToast({
-      title: `Account ${action.toLowerCase()} action applied`,
-      detail: `${user.displayName} is now ${nextStatus} (demo).`,
-      tone: nextStatus === 'Active' ? 'success' : 'warning',
-    });
+    // Write action is gated by AdminContext.updateUser (blocks unverified routes cleanly).
+    void nextStatus;
   };
 
   const statusTone = (status: AccountStatus) =>
@@ -557,7 +554,7 @@ export const UsersPage: React.FC = () => {
         title={confirmState ? `${confirmState.action} ${confirmState.user.displayName}?` : ''}
         description={
           confirmState
-            ? `This will apply the ${confirmState.action.toLowerCase()} account restriction to ${confirmState.user.id} in the local demo environment.`
+            ? `Account ${confirmState.action.toLowerCase()} requests for ${confirmState.user.id} are currently disabled until the Railway write endpoint is verified.`
             : ''
         }
         confirmLabel={confirmState?.action ?? 'Confirm'}

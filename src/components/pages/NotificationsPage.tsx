@@ -121,7 +121,7 @@ export const NotificationsPage: React.FC = () => {
             className="sp-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium min-h-[40px]"
           >
             <Send className="w-4 h-4" />
-            Queue Demo Dispatch
+            Send Notification (Write Pending)
           </button>
         </form>
 
@@ -143,7 +143,7 @@ export const NotificationsPage: React.FC = () => {
             </div>
           </div>
           <p className="text-xs text-[var(--sp-muted)]">
-            Phase 1 note: Announcements are appended to local demo history only. Push gateway dispatch connects in Phase 2.
+            Notification history loads from GET /api/admin/notifications. Dispatch writes are disabled until the Railway push gateway route is verified.
           </p>
         </div>
       </div>
