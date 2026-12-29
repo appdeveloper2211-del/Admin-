@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Crown, Loader2, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { formatFirebaseAuthError } from '../../services/firebaseClient';
 import { FieldLabel, Modal } from '../ui/Primitives';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 export const LoginModal: React.FC = () => {
   const {
@@ -15,12 +17,14 @@ export const LoginModal: React.FC = () => {
     backendUrl,
     adminMe,
     loginWithEmail,
+    loginWithGoogle,
     logout,
   } = useAuth();
 
   const [email, setEmail] = useState(authorizedEmail);
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
@@ -31,9 +35,21 @@ export const LoginModal: React.FC = () => {
       await loginWithEmail(email, password);
       setPassword('');
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Firebase sign-in failed.');
+      setLocalError(formatFirebaseAuthError(err).message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLocalError(null);
+    setGoogleSubmitting(true);
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setLocalError(formatFirebaseAuthError(err).message);
+    } finally {
+      setGoogleSubmitting(false);
     }
   };
 
@@ -134,7 +150,7 @@ export const LoginModal: React.FC = () => {
               </div>
               <button
                 type="submit"
-                disabled={submitting || authStatus === 'verifying'}
+                disabled={submitting || googleSubmitting || authStatus === 'verifying'}
                 className="sp-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium min-h-[42px] disabled:opacity-60"
               >
                 {submitting || authStatus === 'verifying' ? (
@@ -150,6 +166,18 @@ export const LoginModal: React.FC = () => {
                 )}
               </button>
             </form>
+
+            <div className="relative flex items-center gap-3 py-0.5">
+              <div className="flex-1 border-t border-[var(--sp-border-subtle)]" />
+              <span className="text-[11px] uppercase tracking-wider text-[var(--sp-muted)]">or</span>
+              <div className="flex-1 border-t border-[var(--sp-border-subtle)]" />
+            </div>
+
+            <GoogleSignInButton
+              onClick={() => void handleGoogleSignIn()}
+              disabled={submitting || authStatus === 'verifying'}
+              loading={googleSubmitting}
+            />
           </>
         )}
       </div>

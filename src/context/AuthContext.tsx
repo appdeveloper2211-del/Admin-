@@ -5,6 +5,7 @@ import {
   getFirebaseConfigStatus,
   getFreshIdToken,
   signInWithEmail,
+  signInWithGoogle,
   signOutFirebase,
   subscribeToAuth,
   type FirebaseClientConfigStatus,
@@ -47,6 +48,7 @@ interface AuthContextValue {
   loginModalOpen: boolean;
   setLoginModalOpen: (open: boolean) => void;
   loginWithEmail: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -210,6 +212,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [verifyOwnerAccess]
   );
 
+  const loginWithGoogle = useCallback(async () => {
+    setAuthError(null);
+    const user = await signInWithGoogle();
+    if (!isAuthorizedEmail(user.email)) {
+      const deniedEmail = user.email ?? 'unknown';
+      await signOutFirebase();
+      setFirebaseUser(null);
+      setIdToken(null);
+      setAdminMe(null);
+      setAuthStatus('unauthorized');
+      const msg = `Access denied for ${deniedEmail}. Only the designated Super Admin (${AUTHORIZED_SUPER_ADMIN_EMAIL}) is permitted to access this control panel.`;
+      setAuthError(msg);
+      throw new Error(msg);
+    }
+    const token = await user.getIdToken(true);
+    setFirebaseUser(user);
+    setIdToken(token);
+    const ok = await verifyOwnerAccess(token, user.email);
+    if (ok) setLoginModalOpen(false);
+  }, [verifyOwnerAccess]);
+
   const logout = useCallback(async () => {
     await signOutFirebase();
     setFirebaseUser(null);
@@ -240,6 +263,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginModalOpen,
         setLoginModalOpen,
         loginWithEmail,
+        loginWithGoogle,
         logout,
       }}
     >

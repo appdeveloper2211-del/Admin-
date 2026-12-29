@@ -12,7 +12,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { formatFirebaseAuthError } from '../../services/firebaseClient';
 import { FieldLabel } from '../ui/Primitives';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 export const AuthGateScreen: React.FC = () => {
   const {
@@ -28,6 +30,7 @@ export const AuthGateScreen: React.FC = () => {
     healthCheckedAt,
     checkHealth,
     loginWithEmail,
+    loginWithGoogle,
     verifyOwnerAccess,
     logout,
   } = useAuth();
@@ -35,6 +38,7 @@ export const AuthGateScreen: React.FC = () => {
   const [email, setEmail] = useState(authorizedEmail);
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -45,9 +49,21 @@ export const AuthGateScreen: React.FC = () => {
       await loginWithEmail(email, password);
       setPassword('');
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Firebase sign-in failed.');
+      setLocalError(formatFirebaseAuthError(err).message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLocalError(null);
+    setGoogleSubmitting(true);
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setLocalError(formatFirebaseAuthError(err).message);
+    } finally {
+      setGoogleSubmitting(false);
     }
   };
 
@@ -135,7 +151,7 @@ export const AuthGateScreen: React.FC = () => {
 
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || googleSubmitting}
                   className="sp-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium min-h-[44px] disabled:opacity-60"
                 >
                   {submitting ? (
@@ -151,6 +167,18 @@ export const AuthGateScreen: React.FC = () => {
                   )}
                 </button>
               </form>
+
+              <div className="relative flex items-center gap-3 py-0.5">
+                <div className="flex-1 border-t border-[var(--sp-border-subtle)]" />
+                <span className="text-[11px] uppercase tracking-wider text-[var(--sp-muted)]">or</span>
+                <div className="flex-1 border-t border-[var(--sp-border-subtle)]" />
+              </div>
+
+              <GoogleSignInButton
+                onClick={() => void handleGoogleSignIn()}
+                disabled={submitting}
+                loading={googleSubmitting}
+              />
 
               {firebaseUser && (
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--sp-border-subtle)] text-xs">
@@ -211,6 +239,11 @@ export const AuthGateScreen: React.FC = () => {
               <div className="font-mono-tabular text-[11px] text-[var(--sp-muted)] break-all">
                 {backendUrl}
               </div>
+              {firebaseConfig.projectId && (
+                <div className="font-mono-tabular text-[11px] text-[var(--sp-muted)] break-all">
+                  Firebase Project: {firebaseConfig.projectId}
+                </div>
+              )}
               {healthError && <div className="text-[11px] text-rose-300">{healthError}</div>}
               {health?.ok && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--sp-muted)] pt-1">

@@ -111,3 +111,49 @@ export async function getFreshIdToken(forceRefresh = false): Promise<string | nu
   if (!auth?.currentUser) return null;
   return auth.currentUser.getIdToken(forceRefresh);
 }
+
+export function formatFirebaseAuthError(err: unknown): { code: string | null; message: string } {
+  const rawCode =
+    err && typeof err === 'object' && 'code' in err && typeof (err as { code: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : null;
+  const rawMessage = err instanceof Error ? err.message : 'Firebase sign-in failed.';
+
+  if (!rawCode) {
+    return { code: null, message: rawMessage };
+  }
+
+  const guidanceMap: Record<string, string> = {
+    'auth/operation-not-allowed':
+      'The requested sign-in provider is disabled in Firebase Console (Authentication → Sign-in method) for this project, or a disallowed auth operation was triggered.',
+    'auth/invalid-credential':
+      'Email/Password sign-in was rejected. Verify the account exists with the Email/Password provider linked in Firebase Console and that the password is correct.',
+    'auth/wrong-password':
+      'Incorrect password for this account.',
+    'auth/user-not-found':
+      'No Firebase user found with this email address.',
+    'auth/unauthorized-domain':
+      'This domain is not listed under Firebase Console → Authentication → Settings → Authorized domains.',
+    'auth/too-many-requests':
+      'Too many failed attempts. Wait briefly before trying again.',
+    'auth/user-disabled':
+      'This Firebase account is disabled in Firebase Console → Authentication → Users.',
+    'auth/network-request-failed':
+      'Network error contacting Firebase Auth. Check connectivity or browser extensions.',
+    'auth/popup-closed-by-user':
+      'The Google sign-in popup was closed before completing authentication.',
+    'auth/popup-blocked':
+      'Your browser blocked the Google sign-in popup. Allow popups for this site and try again.',
+    'auth/cancelled-popup-request':
+      'Another sign-in popup was opened before the previous one completed.',
+    'auth/account-exists-with-different-credential':
+      'An account already exists with this email using a different sign-in provider.',
+  };
+
+  const detail = guidanceMap[rawCode];
+  return {
+    code: rawCode,
+    message: detail ? `[${rawCode}] ${detail}` : `[${rawCode}] ${rawMessage}`,
+  };
+}
+
