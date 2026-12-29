@@ -51,21 +51,28 @@ function bool(obj: Record<string, unknown>, keys: string[], fallback = false): b
   return fallback;
 }
 
-export function adaptUsers(payload: unknown): UserRecord[] {
-  return asArray(payload, ['users', 'items', 'data', 'list']).map((u, idx) => ({
+export function adaptUserRecord(u: Record<string, unknown>, idx = 0): UserRecord {
+  const rawStatus = str(u, ['status'], 'Active').toLowerCase();
+  const status: UserRecord['status'] =
+    bool(u, ['banned', 'isBanned'], false) || rawStatus.includes('ban')
+      ? 'Banned'
+      : bool(u, ['suspended', 'isSuspended'], false) || rawStatus.includes('suspend')
+      ? 'Suspended'
+      : bool(u, ['frozen', 'isFrozen'], false) || rawStatus.includes('freez')
+      ? 'Frozen'
+      : rawStatus.includes('inact')
+      ? 'Inactive'
+      : 'Active';
+
+  return {
     id: str(u, ['id', 'uid', 'userId'], `USER-${idx + 1}`),
     username: str(u, ['username', 'handle', 'userName'], str(u, ['uid', 'id'], `user${idx + 1}`)),
     displayName: str(u, ['displayName', 'name', 'fullName'], 'Unnamed User'),
     email: str(u, ['email'], '—'),
+    phone: str(u, ['phone', 'phoneNumber', 'mobile'], '') || null,
     avatar: str(u, ['avatar', 'photoURL', 'photoUrl', 'profileImage'], ''),
     role: (str(u, ['role'], 'Listener') as UserRecord['role']),
-    status: (bool(u, ['banned'], false)
-      ? 'Banned'
-      : bool(u, ['suspended'], false)
-      ? 'Suspended'
-      : bool(u, ['frozen'], false)
-      ? 'Frozen'
-      : str(u, ['status'], 'Active')) as UserRecord['status'],
+    status,
     online: bool(u, ['online', 'isOnline'], false),
     verified: bool(u, ['verified', 'isVerified'], false),
     blueBadge: bool(u, ['blueBadge', 'blueVerified', 'verifiedBadge', 'isBlueVerified'], false),
@@ -88,8 +95,32 @@ export function adaptUsers(payload: unknown): UserRecord[] {
     joinedAt: str(u, ['joinedAt', 'createdAt'], '—'),
     lastLogin: str(u, ['lastLogin', 'lastActive', 'updatedAt'], '—'),
     notes: str(u, ['notes', 'adminNotes'], ''),
+    banReason: str(u, ['banReason'], '') || null,
+    banExpiresAt: str(u, ['banExpiresAt', 'banExpiry', 'bannedUntil'], '') || null,
+    suspensionReason: str(u, ['suspensionReason', 'suspendReason'], '') || null,
+    suspensionStartedAt: str(u, ['suspensionStartedAt', 'suspendedAt', 'suspensionStart'], '') || null,
+    suspensionExpiresAt: str(u, ['suspensionExpiresAt', 'suspensionExpiry', 'suspendedUntil'], '') || null,
+    verifiedBy: str(u, ['verifiedBy', 'verificationUpdatedBy', 'blueBadgeBy'], '') || null,
+    verifiedAt: str(u, ['verifiedAt', 'verificationUpdatedAt', 'blueBadgeAt'], '') || null,
     devices: [],
-  }));
+  };
+}
+
+export function adaptSingleUser(payload: unknown): UserRecord | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const obj = payload as Record<string, unknown>;
+  const inner =
+    obj.user && typeof obj.user === 'object'
+      ? (obj.user as Record<string, unknown>)
+      : obj.data && typeof obj.data === 'object'
+      ? (obj.data as Record<string, unknown>)
+      : obj;
+  if (!inner.id && !inner.uid && !inner.userId && !inner.email) return null;
+  return adaptUserRecord(inner, 0);
+}
+
+export function adaptUsers(payload: unknown): UserRecord[] {
+  return asArray(payload, ['users', 'items', 'data', 'list']).map((u, idx) => adaptUserRecord(u, idx));
 }
 
 export function adaptGifts(payload: unknown): GiftRecord[] {

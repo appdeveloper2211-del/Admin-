@@ -98,8 +98,10 @@ export const ENDPOINT_REGISTRY: EndpointMappingItem[] = [
   { module: 'App Settings', method: 'GET', path: '/api/admin/settings', auth: 'Bearer Token', status: 'verified-protected', notes: 'Returns 401 without Bearer token. Global app configuration.' },
   { module: 'Audit Logs', method: 'GET', path: '/api/admin/audit', auth: 'Bearer Token', status: 'verified-protected', notes: 'Returns 401 without Bearer token. Admin audit trail.' },
 
-  // Pending route definitions (server.ts is not in this workspace; do not invent paths or write payloads)
-  { module: 'User Status & Verification (Write)', method: 'TBD', path: 'Pending server.ts route manifest', auth: 'Bearer Token', status: 'pending-schema', notes: 'Ban/suspend/freeze & Blue Verified Badge writes disabled in Live Mode.' },
+  // Verified user write routes (route existence confirmed via HTTP 401; request payload schemas pending server.ts inspection)
+  { module: 'User Update (Write)', method: 'PUT', path: '/api/admin/users/:id', auth: 'Bearer Token', status: 'verified-protected', notes: 'Returns 401 without Bearer token (confirmed existing route). Exact request JSON schema pending server.ts verification.' },
+  { module: 'User Status Moderation (Write)', method: 'POST', path: '/api/admin/users/:id/status', auth: 'Bearer Token', status: 'verified-protected', notes: 'Returns 401 without Bearer token (confirmed existing route). Exact ban/suspend/unban/unsuspend payload schema pending server.ts verification.' },
+  { module: 'User Dedicated Sub-Routes', method: 'TBD', path: '/ban, /unban, /suspend, /verify returned 404', auth: 'Bearer Token', status: 'pending-schema', notes: 'Railway does not expose separate /ban, /suspend, or /verify sub-routes; moderation likely flows through /status and PUT /:id.' },
   { module: 'Wallet Adjustments (Write)', method: 'TBD', path: 'Pending server.ts route manifest', auth: 'Bearer Token', status: 'pending-schema', notes: 'Credit/deduct/refund writes blocked until exact path, idempotency, and payload are verified.' },
   { module: 'VIP & Levels', method: 'TBD', path: 'Not found at /api/admin/vip', auth: 'Bearer Token', status: 'pending-schema', notes: 'Verify exact VIP tier & XP routes from Railway server.ts.' },
   { module: 'Gift CRUD (Write)', method: 'TBD', path: 'Pending server.ts route manifest', auth: 'Bearer Token', status: 'pending-schema', notes: 'Create/update/delete gift routes disabled until verified.' },
@@ -223,6 +225,28 @@ export const sunopartyApi = {
     apiRequest<Record<string, unknown>>('/api/admin/users', { token, requireAuth: true }),
   getUserById: (userId: string, token: string | null) =>
     apiRequest<Record<string, unknown>>(`/api/admin/users/${encodeURIComponent(userId)}`, {
+      token,
+      requireAuth: true,
+    }),
+  /**
+   * Verified route paths (HTTP 401 without Bearer token):
+   *   - PUT  /api/admin/users/:id
+   *   - POST /api/admin/users/:id/status
+   * Request body schemas are NOT yet verified from Railway server.ts; do NOT invoke
+   * against production users until exact payload fields are confirmed.
+   */
+  USER_WRITE_SCHEMAS_VERIFIED: false as boolean,
+  updateUserById: (userId: string, payload: Record<string, unknown>, token: string | null) =>
+    apiRequest<Record<string, unknown>>(`/api/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'PUT',
+      body: payload,
+      token,
+      requireAuth: true,
+    }),
+  updateUserStatus: (userId: string, payload: Record<string, unknown>, token: string | null) =>
+    apiRequest<Record<string, unknown>>(`/api/admin/users/${encodeURIComponent(userId)}/status`, {
+      method: 'POST',
+      body: payload,
       token,
       requireAuth: true,
     }),

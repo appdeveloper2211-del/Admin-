@@ -61,9 +61,17 @@ export interface UserRecord {
   cpPartnerName: string | null;
   cpLevel: number | null;
   country: string;
+  phone?: string | null;
   joinedAt: string;
   lastLogin: string;
   notes: string;
+  banReason?: string | null;
+  banExpiresAt?: string | null;
+  suspensionReason?: string | null;
+  suspensionStartedAt?: string | null;
+  suspensionExpiresAt?: string | null;
+  verifiedBy?: string | null;
+  verifiedAt?: string | null;
   devices: UserDeviceSummary[];
 }
 
