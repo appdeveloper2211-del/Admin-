@@ -1,0 +1,6 @@
+{
+  "name": "SUNOPARTY Super Admin",
+  "description": "Premium dark red and black Super Admin Control Panel for the SUNOPARTY live streaming platform (Phase 1 frontend UI and local demo layer).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
